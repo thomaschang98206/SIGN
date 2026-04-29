@@ -1,554 +1,584 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>暗號可破解性模擬器</title>
-  <style>
-    :root{
-      --bg:#f5f1e8; --panel:#fffdf7; --ink:#1f2933; --muted:#6b7280;
-      --line:#d7d0c2; --blue:#1d4ed8; --red:#b91c1c; --amber:#b45309; --green:#047857;
-      --soft-red:#fee2e2; --soft-amber:#fef3c7; --soft-green:#d1fae5; --soft-blue:#e8f0ff;
-    }
-    *{box-sizing:border-box}
-    body{
-      margin:0; color:var(--ink); font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-      background:radial-gradient(circle at top left,#fff7ed 0,var(--bg) 38%,#eef2ff 100%);
-    }
-    header{padding:24px 22px 10px; max-width:1300px; margin:auto}
-    h1{margin:0; font-size:clamp(28px,4vw,44px); letter-spacing:-.04em}
-    .sub{margin:8px 0 0; color:var(--muted); line-height:1.55; max-width:880px}
-    main{
-      max-width:1300px; margin:auto; padding:14px 22px 32px;
-      display:grid; grid-template-columns:1fr 1fr; gap:16px;
-    }
-    @media(max-width:920px){main{grid-template-columns:1fr}}
-    .card{
-      background:rgba(255,253,247,.92); border:1px solid var(--line); border-radius:22px;
-      box-shadow:0 18px 44px rgba(31,41,51,.08); padding:16px;
-    }
-    h2{margin:0 0 12px; font-size:19px; letter-spacing:-.02em}
-    h3{margin:16px 0 8px; font-size:15px}
-    .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
-    .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
-    @media(max-width:620px){.grid2,.grid3{grid-template-columns:1fr}}
-    label{display:block; font-size:13px; font-weight:800; margin:10px 0 6px}
-    select,input{
-      width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:13px;
-      background:#fff; font-size:14px; outline:none;
-    }
-    .gesture-buttons{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
-    @media(max-width:620px){.gesture-buttons{grid-template-columns:repeat(3,1fr)}}
-    button{
-      border:0; border-radius:13px; padding:10px 11px; font-weight:850; cursor:pointer;
-      background:var(--blue); color:#fff; transition:.12s transform; box-shadow:0 10px 20px rgba(29,78,216,.15)
-    }
-    button:hover{transform:translateY(-1px)}
-    button.ghost{background:#f3f4f6; color:#111827; box-shadow:none; border:1px solid var(--line)}
-    button.dark{background:#374151; box-shadow:none}
-    button.red{background:var(--red); box-shadow:none}
-    .sequence{
-      min-height:50px; padding:11px; border:1px dashed #b8ad9a; border-radius:16px; background:#fffaf0;
-      display:flex; flex-wrap:wrap; gap:6px; align-items:center;
-    }
-    .chip{
-      padding:7px 10px; border-radius:999px; background:var(--soft-blue); color:#1e40af; font-weight:850; font-size:13px;
-    }
-    .empty{color:var(--muted); font-size:13px}
-    .actions{display:flex; flex-wrap:wrap; gap:9px; margin-top:12px}
-    .scroll{max-height:380px; overflow:auto; border:1px solid var(--line); border-radius:16px; background:#fff}
-    table{width:100%; border-collapse:collapse; font-size:13px}
-    th,td{padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top}
-    th{background:#f9fafb; font-size:12px; color:#4b5563}
-    tr:last-child td{border-bottom:0}
-    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-    .status{
-      border-radius:20px; padding:15px; border:1px solid var(--line); margin-bottom:12px;
-    }
-    .high{background:var(--soft-red); color:var(--red)}
-    .mid{background:var(--soft-amber); color:var(--amber)}
-    .low{background:var(--soft-green); color:var(--green)}
-    .none{background:#f3f4f6; color:#4b5563}
-    .score{font-size:44px; font-weight:950; line-height:1; letter-spacing:-.06em}
-    .small{font-size:12px; color:var(--muted); line-height:1.45}
-    .finding{
-      padding:11px 12px; border-radius:16px; background:#fff; border:1px solid var(--line);
-      margin:8px 0; line-height:1.5; font-size:13px;
-    }
-    .barbox{height:10px; background:#e5e7eb; border-radius:999px; overflow:hidden; margin-top:6px}
-    .bar{height:100%; background:currentColor; border-radius:999px}
-    .pill{display:inline-block; padding:5px 9px; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:12px; font-weight:850}
-  </style>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>暗號可破解性模擬器 v6</title>
+<style>
+:root{--bg:#f6f1e8;--card:#fffdf7;--ink:#18212f;--muted:#6b7280;--line:#d8d0c2;--blue:#1d4ed8;--red:#b91c1c;--amber:#b45309;--green:#047857}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top left,#fff7ed,#f6f1e8 42%,#eef2ff);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:var(--ink)}
+header,main{max-width:1320px;margin:auto}
+header{padding:24px 22px 8px}
+main{padding:12px 22px 34px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+h1{font-size:clamp(28px,4vw,44px);margin:0;letter-spacing:-.04em}
+h2{font-size:19px;margin:0 0 12px}
+h3{font-size:15px;margin:16px 0 8px}
+.sub{color:var(--muted);line-height:1.55;max-width:940px}
+.card{background:rgba(255,253,247,.94);border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 44px rgba(31,41,51,.08);padding:16px}
+.tabs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+button{border:0;border-radius:13px;padding:10px 11px;font-weight:850;cursor:pointer;background:var(--blue);color:#fff;box-shadow:0 10px 18px rgba(29,78,216,.14)}
+button:hover{transform:translateY(-1px)}
+.tab,.ghost{background:#f3f4f6;color:#111827;box-shadow:none;border:1px solid var(--line)}
+.tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.dark{background:#374151;box-shadow:none}.red{background:var(--red);box-shadow:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:720px){.grid2,.grid3{grid-template-columns:1fr}}
+.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:620px){.btns{grid-template-columns:repeat(3,1fr)}}
+label{display:block;font-size:13px;font-weight:850;margin:10px 0 6px}
+select,input{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:13px;background:#fff;font-size:14px}
+.seq{min-height:50px;padding:11px;border:1px dashed #b8ad9a;border-radius:16px;background:#fffaf0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{padding:7px 10px;border-radius:999px;background:#e8f0ff;color:#1e40af;font-weight:850;font-size:13px}
+.empty,.small{font-size:12px;color:var(--muted);line-height:1.45}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.scroll{max-height:410px;overflow:auto;border:1px solid var(--line);border-radius:16px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f9fafb;font-size:12px;color:#4b5563}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.finding,.status{border-radius:18px;padding:12px;border:1px solid var(--line);background:#fff;margin:8px 0;line-height:1.55;font-size:13px}
+.status{margin-bottom:12px}
+.none{background:#f3f4f6}.mid{background:#fef3c7;color:var(--amber)}.high{background:#fee2e2;color:var(--red)}.ok{background:#d1fae5;color:var(--green)}
+.score{font-size:44px;font-weight:950;letter-spacing:-.06em;line-height:1}
+.barbox{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin-top:6px}
+.bar{height:100%;background:currentColor;border-radius:999px}
+.wide{grid-column:1/-1}
+.pill{display:inline-block;padding:5px 9px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:850}
+.hidden{display:none}
+</style>
 </head>
 <body>
 <header>
-  <span class="pill">⚾ Sign Breakability Simulator</span>
-  <h1>暗號可破解性模擬器</h1>
-  <p class="sub">逐筆輸入你方授權的暗號觀察資料。系統會持續模擬「對方破解團隊」可能採用的規則搜尋：KEY 後 N 拍、頭尾相同、空拍、wipe 清除、局數切換。未達 90% 仍會輸出目前推測，但標註為高風險觀察中。</p>
+<span class="pill">⚾ Sign Breakability Simulator v6</span>
+<h1>暗號可破解性模擬器</h1>
+<p class="sub">雙模組：手勢暗號預測戰術、數字暗號預測球種。數字模式改成階層式預測：第一層優先抓「直球 / 非直球」，第二層才判斷完整球種。35% 以上開始即時預測，90% 以上標記疑似已破解。</p>
+<div class="tabs">
+<button id="tabGesture" class="tab active" onclick="setMode('gesture')">手勢暗號模式</button>
+<button id="tabNumber" class="tab" onclick="setMode('number')">數字暗號模式</button>
+</div>
 </header>
 
 <main>
-  <section class="card">
-    <h2>左上：目前輸入內容總覽</h2>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>#</th><th>局數</th><th>暗號序列</th><th>實際結果</th><th>當下預測</th></tr></thead>
-        <tbody id="recordBody"></tbody>
-      </table>
-    </div>
-    <div class="actions">
-      <button class="ghost" onclick="loadDemo()">載入示範資料</button>
-      <button class="ghost" onclick="downloadCSV()">下載 CSV</button>
-      <button class="red" onclick="clearAll()">清空全部</button>
-    </div>
-  </section>
+<section class="card">
+<h2>左上：目前輸入內容總覽</h2>
+<div class="scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+<div class="actions">
+<button class="ghost" onclick="loadDemo()">載入示範資料</button>
+<button class="ghost" onclick="downloadCSV()">下載 CSV</button>
+<button class="red" onclick="clearAll()">清空此模式</button>
+</div>
+</section>
 
-  <section class="card">
-    <h2>右上：點選輸入暗號手勢</h2>
-    <div id="currentSeq" class="sequence"><span class="empty">尚未點選手勢</span></div>
-    <div id="currentPrediction" class="finding" style="margin-top:10px">
-      <strong>即時預測：</strong>目前資料尚不足，或破解信心未達 35%。
-    </div>
+<section class="card">
+<h2 id="inputTitle">右上：點選輸入暗號手勢</h2>
+<div id="seqBox" class="seq"><span class="empty">尚未輸入</span></div>
+<div id="predictBox" class="finding"><strong>即時預測：</strong>目前資料尚不足，或破解信心未達 35%。</div>
 
-    <h3>手勢部位</h3>
-    <div class="gesture-buttons" id="gestureButtons"></div>
+<div id="gesturePanel">
+<h3>手勢部位</h3>
+<div class="btns" id="gestureBtns"></div>
+</div>
 
-    <div class="grid2">
-      <div>
-        <label>局數</label>
-        <input id="inning" type="number" min="1" value="1">
-      </div>
-      <div>
-        <label>場上發生情況</label>
-        <select id="result">
-          <option>空</option>
-          <option>盜壘</option>
-          <option>打帶跑</option>
-          <option>觸擊(好球才點)</option>
-          <option>觸擊(一定點)</option>
-          <option>MASA</option>
-          <option>偷點</option>
-          <option>不揮棒等一顆球</option>
-        </select>
-      </div>
-    </div>
+<div id="numberPanel" class="hidden">
+<h3>數字暗號</h3>
+<div class="btns" id="numberBtns"></div>
+</div>
 
-    <div class="actions">
-      <button onclick="addRecord()">新增這一筆</button>
-      <button class="ghost" onclick="undoGesture()">刪除上一個手勢</button>
-      <button class="dark" onclick="clearSeq()">清空本筆</button>
-    </div>
-  </section>
+<div class="grid2">
+<div><label>局數</label><input id="inning" type="number" min="1" value="1"></div>
+<div id="gestureResultBox"><label>場上發生情況</label><select id="gestureResult">
+<option>空</option><option>盜壘</option><option>打帶跑</option><option>觸擊(好球才點)</option><option>觸擊(一定點)</option><option>MASA</option><option>偷點</option><option>不揮棒等一顆球</option>
+</select></div>
+<div id="numberResultBox" class="hidden"><label>實際球種</label><select id="numberResult">
+<option>直球</option><option>慢速變化球</option><option>快速變化球</option><option>牛逼的那顆</option>
+</select></div>
+</div>
 
-  <section class="card" style="grid-column:1 / -1">
-    <h2>破解狀態與逐時結果</h2>
-    <div id="statusBox" class="status none">
-      <div class="small">目前破解信心</div>
-      <div class="score" id="score">--</div>
-      <div id="statusText">請先輸入資料。</div>
-    </div>
+<div class="actions">
+<button onclick="addRecord()">新增這一筆</button>
+<button class="ghost" onclick="undo()">刪除上一個</button>
+<button class="dark" onclick="clearSeq()">清空本筆</button>
+</div>
+</section>
 
-    <div class="grid3">
-      <div class="finding"><strong id="nRecords">0</strong><br><span class="small">資料筆數</span></div>
-      <div class="finding"><strong id="bestAcc">--</strong><br><span class="small">最佳模型準確率</span></div>
-      <div class="finding"><strong id="bestRule">--</strong><br><span class="small">目前最佳規則</span></div>
-    </div>
+<section class="card wide">
+<h2>破解狀態與逐時結果</h2>
+<div id="status" class="status none">
+<div class="small">目前破解信心</div>
+<div class="score" id="score">--</div>
+<div id="statusText">請先輸入資料。</div>
+</div>
 
-    <h3>目前抓到的規律</h3>
-    <div id="liveReport" class="finding">尚無足夠資料。</div>
+<div class="grid3">
+<div class="finding"><strong id="nRec">0</strong><br><span class="small">資料筆數</span></div>
+<div class="finding"><strong id="bestRule">--</strong><br><span class="small">目前最佳規則</span></div>
+<div class="finding" id="numberFastballCard"><strong id="fbScore">--</strong><br><span class="small">直球偵測信心</span></div>
+</div>
 
-    <h3>候選破解規則排名</h3>
-    <div id="rankings"></div>
+<h3>目前抓到的規律</h3>
+<div id="report" class="finding">尚無足夠資料。</div>
 
-    <h3>機率如何計算</h3>
-    <div class="finding">
-      <strong>破解信心不是機器學習的真實機率，而是「規則可解釋程度分數」。</strong><br>
-      本版會把多種破解假說逐一測試，包含：頭尾相同、KEY 後第 1/2/3 個、空拍 0/1/2/3、wipe 清除前段、以及可能的局數分段。每個候選規則都會建立「有效手勢 → 戰術結果」對應表，再檢查它能不能預測每筆資料。
-      <br><br>
-      公式簡化為：<br>
-      <span class="mono">信心 = (訓練準確率 + 留一交叉驗證準確率) × 樣本量係數 × 一致性係數 ÷ (規則複雜度 × 過度擬合懲罰 × wipe合理性懲罰)</span><br>
-      其中訓練準確率是用全部資料建立對應表後的命中率；留一交叉驗證會每次拿掉一筆再預測該筆，避免第 N 個手勢這類規則硬湊；樣本量係數避免少量資料衝高；一致性係數檢查同一有效手勢是否穩定；過度擬合懲罰會扣掉大量「只出現一次的有效手勢」；wipe合理性懲罰會檢查 wipe 是否真的清除並解釋空暗號。
-    </div>
-  </section>
+<h3>候選破解規則排名</h3>
+<div id="rankings"></div>
+
+<h3>機率如何計算</h3>
+<div class="finding">
+<strong>破解信心是規則可解釋程度分數，不是真實統計機率。</strong><br>
+手勢模式：用訓練準確率、留一交叉驗證、樣本量、一致性、規則複雜度與過度擬合懲罰計算。<br><br>
+數字模式：改成階層式權重：
+<span class="mono">總信心 = 0.7 × 直球偵測信心 + 0.3 × 完整球種信心</span>。<br>
+直球偵測會先把資料轉成「直球 / 非直球」，優先找出什麼數字位置最能預測直球是否會來；完整球種則繼續反推「數字 → 直球 / 慢速變化球 / 快速變化球 / 牛逼的那顆」。
+</div>
+</section>
 </main>
 
 <script>
-const gestures = ["帽子","胸口","肚子","腰","手臂","大腿","拍手","臉頰","屁股","肩膀","鼻子","耳朵","手腕","膝蓋","鞋子","部位一","部位二","部位三","部位四"];
+let modeName = "gesture";
 let current = [];
-let records = JSON.parse(localStorage.getItem("sign_records_v2") || "[]");
 
-function save(){ localStorage.setItem("sign_records_v2", JSON.stringify(records)); }
+const gestures = ["帽子","胸口","肚子","腰","手臂","大腿","拍手","臉頰","屁股","肩膀","鼻子","耳朵","手腕","膝蓋","鞋子","部位一","部位二","部位三","部位四"];
+const nums = ["1","2","3","4"];
+const storeKey = m => m === "gesture" ? "sign_v6_gesture" : "sign_v6_number";
+
+let data = {
+  gesture: JSON.parse(localStorage.getItem(storeKey("gesture")) || "[]"),
+  number: JSON.parse(localStorage.getItem(storeKey("number")) || "[]")
+};
+
 function $(id){ return document.getElementById(id); }
+function records(){ return data[modeName]; }
+function save(){ localStorage.setItem(storeKey(modeName), JSON.stringify(records())); }
 
-function initButtons(){
-  $("gestureButtons").innerHTML = gestures.map(g => `<button class="ghost" onclick="pushGesture('${g}')">${g}</button>`).join("");
+function initBtns(){
+  $("gestureBtns").innerHTML = gestures.map(g => `<button class="ghost" onclick="push('${g}')">${g}</button>`).join("");
+  $("numberBtns").innerHTML = nums.map(n => `<button class="ghost" onclick="push('${n}')">${n}</button>`).join("");
 }
-function pushGesture(g){ current.push(g); renderCurrent(); }
-function undoGesture(){ current.pop(); renderCurrent(); }
-function clearSeq(){ current = []; renderCurrent(); }
-function renderCurrent(){
-  $("currentSeq").innerHTML = current.length ? current.map(g=>`<span class="chip">${g}</span>`).join("") : `<span class="empty">尚未點選手勢</span>`;
+
+function setMode(m){
+  modeName = m;
+  current = [];
+  $("tabGesture").classList.toggle("active", m === "gesture");
+  $("tabNumber").classList.toggle("active", m === "number");
+  $("gesturePanel").classList.toggle("hidden", m !== "gesture");
+  $("numberPanel").classList.toggle("hidden", m !== "number");
+  $("gestureResultBox").classList.toggle("hidden", m !== "gesture");
+  $("numberResultBox").classList.toggle("hidden", m !== "number");
+  $("inputTitle").textContent = m === "gesture" ? "右上：點選輸入暗號手勢" : "右上：點選輸入數字暗號";
+  render();
+}
+
+function push(x){ current.push(x); renderSeq(); }
+function undo(){ current.pop(); renderSeq(); }
+function clearSeq(){ current = []; renderSeq(); }
+
+function renderSeq(){
+  $("seqBox").innerHTML = current.length ? current.map(x => `<span class="chip">${x}</span>`).join("") : `<span class="empty">尚未輸入</span>`;
   updateCurrentPrediction();
 }
+
 function addRecord(){
-  if(!current.length){ alert("請先點選暗號手勢。"); return; }
-  records.push({inning: Number($("inning").value)||1, seq:[...current], result:$("result").value});
+  if(!current.length){ alert("請先輸入暗號。"); return; }
+  const result = modeName === "gesture" ? $("gestureResult").value : $("numberResult").value;
+  records().push({ inning: Number($("inning").value) || 1, seq: [...current], result });
   current = [];
-  save(); render();
+  save();
+  render();
 }
+
 function clearAll(){
-  if(!confirm("確定清空全部資料？")) return;
-  records = []; save(); render();
-}
-function loadDemo(){
-  records = [
-    {inning:1, seq:["帽子","肚子","腰","胸口","手臂","大腿","拍手","臉頰"], result:"盜壘"},
-    {inning:1, seq:["肚子","胸口","手臂","大腿","腰"], result:"盜壘"},
-    {inning:2, seq:["大腿","肚子","大腿","帽子"], result:"空"},
-    {inning:2, seq:["大腿","肚子","胸口","大腿"], result:"空"},
-    {inning:3, seq:["帽子","臉頰","胸口","臉頰","大腿"], result:"MASA"},
-    {inning:3, seq:["手臂","帽子","大腿","腰","臉頰"], result:"空"},
-    {inning:4, seq:["胸口","帽子","大腿","臉頰","手臂"], result:"偷點"}
-  ];
-  save(); render();
-}
-function downloadCSV(){
-  const rows = [["inning","sequence","result"], ...records.map(r=>[r.inning, r.seq.join(" "), r.result])];
-  const csv = rows.map(row=>row.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\n");
-  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = "sign_records.csv"; a.click();
-  URL.revokeObjectURL(url);
+  if(confirm("確定清空此模式資料？")){
+    data[modeName] = [];
+    save();
+    render();
+  }
 }
 
 function mode(arr){
   const m = new Map();
-  arr.forEach(x=>m.set(x,(m.get(x)||0)+1));
-  let best=null, n=-1;
-  for(const [k,v] of m){ if(v>n){best=k;n=v;} }
-  return [best,n];
+  arr.forEach(x => m.set(x, (m.get(x) || 0) + 1));
+  let best = null, n = -1;
+  for(const [k,v] of m){ if(v > n){ best = k; n = v; } }
+  return [best, n];
 }
+
+function binaryResult(result){ return result === "直球" ? "直球" : "非直球"; }
 
 function afterWipe(seq, wipe){
-  if(!wipe || wipe==="NONE") return seq;
-  const idx = seq.lastIndexOf(wipe);
-  return idx >= 0 ? seq.slice(idx+1) : seq;
+  if(!wipe || wipe === "NONE") return seq;
+  const i = seq.lastIndexOf(wipe);
+  return i >= 0 ? seq.slice(i + 1) : seq;
 }
 
-function applyOffset(seq, offset){ return seq.slice(offset); }
-
-function extractToken(seq, rule){
-  let s = afterWipe(seq, rule.wipe);
-  s = applyOffset(s, rule.offset);
-  if(rule.type === "HEAD_TAIL"){
-    if(s.length >= 2 && s[0] === s[s.length-1]) return s[0];
-    return "__NO_SIGNAL__";
+function extractGesture(seq, r){
+  let s = afterWipe(seq, r.wipe).slice(r.offset || 0);
+  if(r.type === "HEAD_TAIL") return s.length >= 2 && s[0] === s[s.length - 1] ? s[0] : "__NO_SIGNAL__";
+  if(r.type === "KEY_AFTER"){
+    const i = s.indexOf(r.key);
+    return i >= 0 && i + r.after < s.length ? s[i + r.after] : "__NO_SIGNAL__";
   }
-  if(rule.type === "KEY_AFTER"){
-    const idx = s.indexOf(rule.key);
-    if(idx >= 0 && idx + rule.after < s.length) return s[idx + rule.after];
-    return "__NO_SIGNAL__";
-  }
-  if(rule.type === "NTH"){
-    if(s.length >= rule.n) return s[rule.n-1];
-    return "__NO_SIGNAL__";
-  }
-  if(rule.type === "LAST_N"){
-    if(s.length >= rule.n) return s[s.length-rule.n];
-    return "__NO_SIGNAL__";
-  }
+  if(r.type === "NTH") return s.length >= r.n ? s[r.n - 1] : "__NO_SIGNAL__";
+  if(r.type === "LAST_N") return s.length >= r.n ? s[s.length - r.n] : "__NO_SIGNAL__";
   return "__NO_SIGNAL__";
 }
 
-function trainAndScore(subRecords, rule){
-  const groups = new Map();
-  subRecords.forEach(r=>{
-    const token = extractToken(r.seq, rule);
-    if(!groups.has(token)) groups.set(token, []);
-    groups.get(token).push(r.result);
-  });
-
-  const mapping = {};
-  let stableSum = 0, groupN = 0;
-  let singletonNonEmpty = 0;
-  let nonSignalSupport = groups.get("__NO_SIGNAL__") ? groups.get("__NO_SIGNAL__").length : 0;
-
-  for(const [token, results] of groups){
-    const [res,n] = mode(results);
-    mapping[token] = res;
-    stableSum += n / results.length;
-    groupN++;
-    if(token !== "__NO_SIGNAL__" && results.length === 1) singletonNonEmpty++;
-  }
-
-  let correct = 0;
-  const rows = subRecords.map(r=>{
-    const token = extractToken(r.seq, rule);
-    const pred = mapping[token] || "空";
-    if(pred === r.result) correct++;
-    return {actual:r.result, pred, token, ok:pred===r.result};
-  });
-
-  const acc = subRecords.length ? correct / subRecords.length : 0;
-  const consistency = groupN ? stableSum / groupN : 0;
-
-  // Leave-one-out cross validation:
-  // 用「其他資料」建立對應表，再預測被拿掉的那一筆。
-  // 這可以防止第 N 個手勢、倒數第 N 個手勢用大量單筆 token 硬湊到 100%。
-  let cvCorrect = 0;
-  const globalMajor = mode(subRecords.map(r=>r.result))[0] || "空";
-  subRecords.forEach((test, i)=>{
-    const localGroups = new Map();
-    subRecords.forEach((r, j)=>{
-      if(i === j) return;
-      const token = extractToken(r.seq, rule);
-      if(!localGroups.has(token)) localGroups.set(token, []);
-      localGroups.get(token).push(r.result);
-    });
-    const token = extractToken(test.seq, rule);
-    let pred = globalMajor;
-    if(localGroups.has(token)) pred = mode(localGroups.get(token))[0];
-    if(pred === test.result) cvCorrect++;
-  });
-  const cvAcc = subRecords.length ? cvCorrect / subRecords.length : 0;
-
-  // Fragmentation penalty:
-  // 真正好破解的規則通常是「少數有效 token 穩定對應」。
-  // 如果一個規則製造很多只有一筆資料的有效 token，視為過度擬合。
-  const nonSignalTokens = [...groups.keys()].filter(k=>k !== "__NO_SIGNAL__").length;
-  const fragmentationPenalty = 1 + singletonNonEmpty * 0.16 + Math.max(0, nonSignalTokens - 4) * 0.08;
-
-  // Wipe plausibility:
-  // wipe 必須真的有清除效果，且最好能解釋被清除後為空的資料。
-  let wipePenalty = 1;
-  if(rule.wipe && rule.wipe !== "NONE"){
-    const wipeCount = subRecords.filter(r=>r.seq.includes(rule.wipe)).length;
-    const wipesToEmpty = subRecords.filter(r=>r.seq.includes(rule.wipe) && afterWipe(r.seq, rule.wipe).length === 0 && r.result === "空").length;
-    const changesSeq = subRecords.filter(r=>r.seq.includes(rule.wipe) && afterWipe(r.seq, rule.wipe).length < r.seq.length).length;
-    if(wipeCount < 2) wipePenalty += 0.35;
-    if(changesSeq === 0) wipePenalty += 0.35;
-    if(wipesToEmpty === 0) wipePenalty += 0.12;
-  }
-
-  // Rule complexity:
-  // KEY 後 N 個是棒球暗號中較合理的優先假說；第 N 個與倒數第 N 個保留，但重罰。
-  let complexity = 1;
-  if(rule.offset) complexity += 0.10;
-  if(rule.wipe !== "NONE") complexity += 0.12;
-  if(rule.type === "KEY_AFTER") complexity += 0.08;
-  if(rule.type === "HEAD_TAIL") complexity += 0.06;
-  if(rule.type === "NTH" || rule.type === "LAST_N") complexity += 0.55;
-  if(rule.segment) complexity += 0.25;
-
-  const sampleFactor = Math.min(1, Math.sqrt(subRecords.length / 12));
-  const base = (acc * 0.45 + cvAcc * 0.55);
-  const confidence = Math.round(100 * base * consistency * sampleFactor / (complexity * fragmentationPenalty * wipePenalty));
-
-  return {
-    rule, mapping, rows,
-    acc, cvAcc, consistency,
-    confidence: Math.min(99, Math.max(0, confidence)),
-    debug: {singletonNonEmpty, nonSignalTokens, fragmentationPenalty, wipePenalty, nonSignalSupport}
-  };
+function extractNumber(seq, r){
+  if(r.type === "FIRST") return seq[0] || "__NO_SIGNAL__";
+  if(r.type === "LAST") return seq[seq.length - 1] || "__NO_SIGNAL__";
+  if(r.type === "NTH") return seq.length >= r.n ? seq[r.n - 1] : "__NO_SIGNAL__";
+  if(r.type === "LAST_N") return seq.length >= r.n ? seq[seq.length - r.n] : "__NO_SIGNAL__";
+  return "__NO_SIGNAL__";
 }
 
+function extract(seq, r){ return modeName === "gesture" ? extractGesture(seq, r) : extractNumber(seq, r); }
+
 function ruleName(r){
-  const wipe = r.wipe && r.wipe!=="NONE" ? `，wipe=${r.wipe}` : "";
+  if(r.type === "SEGMENT") return r.segment;
+  if(modeName === "number"){
+    if(r.type === "FIRST") return "看第一個數字";
+    if(r.type === "LAST") return "看最後一個數字";
+    if(r.type === "NTH") return `看第${r.n}個數字`;
+    if(r.type === "LAST_N") return `看倒數第${r.n}個數字`;
+  }
+  const wipe = r.wipe && r.wipe !== "NONE" ? `，wipe=${r.wipe}` : "";
   const off = r.offset ? `，空拍${r.offset}` : "";
-  const seg = r.segment ? `，局數分段：${r.segment}` : "";
-  if(r.type==="HEAD_TAIL") return `頭尾相同${off}${wipe}${seg}`;
-  if(r.type==="KEY_AFTER") return `KEY=${r.key} 後第${r.after}個${off}${wipe}${seg}`;
-  if(r.type==="NTH") return `第${r.n}個手勢${off}${wipe}${seg}`;
-  if(r.type==="LAST_N") return `倒數第${r.n}個手勢${off}${wipe}${seg}`;
+  if(r.type === "HEAD_TAIL") return `頭尾相同${off}${wipe}`;
+  if(r.type === "KEY_AFTER") return `KEY=${r.key} 後第${r.after}個${off}${wipe}`;
+  if(r.type === "NTH") return `第${r.n}個手勢${off}${wipe}`;
+  if(r.type === "LAST_N") return `倒數第${r.n}個手勢${off}${wipe}`;
   return "未知規則";
 }
 
 function candidateRules(recs){
-  const seen = [...new Set(recs.flatMap(r=>r.seq))];
+  if(modeName === "number"){
+    const maxLen = Math.max(1, ...recs.map(r => r.seq.length));
+    const rs = [{type:"FIRST"}, {type:"LAST"}];
+    for(let n = 1; n <= Math.min(6, maxLen); n++){
+      rs.push({type:"NTH", n}, {type:"LAST_N", n});
+    }
+    return rs;
+  }
+
+  const seen = [...new Set(recs.flatMap(r => r.seq))];
   const wipes = ["NONE", ...seen];
-  const rules = [];
+  const rs = [];
   for(const wipe of wipes){
-    for(let offset=0; offset<=3; offset++){
-      rules.push({type:"HEAD_TAIL", offset, wipe});
+    for(let offset = 0; offset <= 3; offset++){
+      rs.push({type:"HEAD_TAIL", offset, wipe});
       for(const key of seen){
-        for(let after=1; after<=3; after++) rules.push({type:"KEY_AFTER", key, after, offset, wipe});
+        for(let after = 1; after <= 3; after++) rs.push({type:"KEY_AFTER", key, after, offset, wipe});
       }
-      for(let n=1; n<=3; n++){
-        rules.push({type:"NTH", n, offset, wipe});
-        rules.push({type:"LAST_N", n, offset, wipe});
-      }
+      for(let n = 1; n <= 3; n++) rs.push({type:"NTH", n, offset, wipe}, {type:"LAST_N", n, offset, wipe});
     }
   }
-  return rules;
+  return rs;
+}
+
+function mapFor(recs, rule, transform){
+  const groups = new Map();
+  recs.forEach(r => {
+    const t = extract(r.seq, rule);
+    const y = transform ? transform(r.result) : r.result;
+    if(!groups.has(t)) groups.set(t, []);
+    groups.get(t).push(y);
+  });
+  const mapping = {};
+  let stable = 0, groupN = 0, single = 0;
+  for(const [t, arr] of groups){
+    const [res, n] = mode(arr);
+    mapping[t] = res;
+    stable += n / arr.length;
+    groupN++;
+    if(t !== "__NO_SIGNAL__" && arr.length === 1) single++;
+  }
+  return {mapping, consistency: groupN ? stable / groupN : 0, singleton: single, tokenCount: groupN};
+}
+
+function accuracyFor(recs, rule, mapping, transform){
+  let correct = 0;
+  recs.forEach(r => {
+    const y = transform ? transform(r.result) : r.result;
+    const pred = mapping[extract(r.seq, rule)] || mapping["__NO_SIGNAL__"] || (transform ? transform(mode(recs.map(x=>x.result))[0]) : mode(recs.map(x=>x.result))[0]);
+    if(pred === y) correct++;
+  });
+  return recs.length ? correct / recs.length : 0;
+}
+
+function cvAccuracy(recs, rule, transform){
+  const global = transform ? transform(mode(recs.map(r=>r.result))[0]) : mode(recs.map(r=>r.result))[0];
+  let correct = 0;
+  recs.forEach((test, i) => {
+    const train = recs.filter((_, j) => j !== i);
+    const mf = mapFor(train, rule, transform);
+    const pred = mf.mapping[extract(test.seq, rule)] || mf.mapping["__NO_SIGNAL__"] || global;
+    const y = transform ? transform(test.result) : test.result;
+    if(pred === y) correct++;
+  });
+  return recs.length ? correct / recs.length : 0;
+}
+
+function scoreRule(recs, rule){
+  const full = mapFor(recs, rule, null);
+  const fullAcc = accuracyFor(recs, rule, full.mapping, null);
+  const fullCv = cvAccuracy(recs, rule, null);
+
+  let complexity = 1;
+  let fitPen = 1 + full.singleton * 0.14;
+
+  if(modeName === "gesture"){
+    if(rule.offset) complexity += 0.10;
+    if(rule.wipe !== "NONE") complexity += 0.12;
+    if(rule.type === "KEY_AFTER") complexity += 0.08;
+    if(rule.type === "NTH" || rule.type === "LAST_N") complexity += 0.55;
+    if(rule.wipe && rule.wipe !== "NONE"){
+      const wc = recs.filter(r => r.seq.includes(rule.wipe)).length;
+      if(wc < 2) fitPen += 0.25;
+    }
+    const sample = Math.min(1, Math.sqrt(recs.length / 12));
+    const base = fullAcc * 0.45 + fullCv * 0.55;
+    const confidence = Math.round(100 * base * full.consistency * sample / (complexity * fitPen));
+    return {rule, mapping: full.mapping, acc: fullAcc, cvAcc: fullCv, consistency: full.consistency, confidence: Math.max(0, Math.min(99, confidence))};
+  }
+
+  // 數字模式：階層式，直球優先。
+  const fb = mapFor(recs, rule, binaryResult);
+  const fbAcc = accuracyFor(recs, rule, fb.mapping, binaryResult);
+  const fbCv = cvAccuracy(recs, rule, binaryResult);
+  const sample = Math.min(1, Math.sqrt(recs.length / 12));
+
+  if(rule.type === "NTH" || rule.type === "LAST_N") complexity += 0.08;
+  if(rule.n && rule.n > 3) complexity += 0.12;
+
+  const fullBase = (fullAcc * 0.45 + fullCv * 0.55) * full.consistency * sample / (complexity * fitPen);
+  const fbBase = (fbAcc * 0.45 + fbCv * 0.55) * fb.consistency * sample / (complexity * (1 + fb.singleton * 0.08));
+
+  const fullConfidence = Math.round(100 * fullBase);
+  const fastballConfidence = Math.round(100 * fbBase);
+  const confidence = Math.round(0.7 * fastballConfidence + 0.3 * fullConfidence);
+
+  return {
+    rule,
+    mapping: full.mapping,
+    fastballMapping: fb.mapping,
+    acc: fullAcc,
+    cvAcc: fullCv,
+    consistency: full.consistency,
+    fullConfidence: Math.max(0, Math.min(99, fullConfidence)),
+    fastballConfidence: Math.max(0, Math.min(99, fastballConfidence)),
+    confidence: Math.max(0, Math.min(99, confidence))
+  };
 }
 
 function bestSingle(recs){
-  const rules = candidateRules(recs);
-  return rules.map(rule=>trainAndScore(recs, rule)).sort((a,b)=>b.confidence-a.confidence || b.acc-a.acc)[0];
+  return candidateRules(recs).map(r => scoreRule(recs, r)).sort((a,b) => b.confidence - a.confidence || b.acc - a.acc)[0];
 }
 
 function bestSegmented(recs){
   if(recs.length < 12) return null;
-  const innings = [...new Set(recs.map(r=>r.inning))].sort((a,b)=>a-b);
+  const innings = [...new Set(recs.map(r => r.inning))].sort((a,b)=>a-b);
   let best = null;
-  for(const cut of innings.slice(1,-1)){
-    const a = recs.filter(r=>r.inning < cut);
-    const b = recs.filter(r=>r.inning >= cut);
+  for(const cut of innings.slice(1)){
+    const a = recs.filter(r => r.inning < cut);
+    const b = recs.filter(r => r.inning >= cut);
     if(a.length < 4 || b.length < 4) continue;
     const ba = bestSingle(a), bb = bestSingle(b);
-    const acc = (ba.acc*a.length + bb.acc*b.length) / recs.length;
-    const consistency = (ba.consistency*a.length + bb.consistency*b.length) / recs.length;
-    const sampleFactor = Math.min(1, Math.sqrt(recs.length / 16));
-    const confidence = Math.round(100 * acc * consistency * sampleFactor / 1.35);
+    const confidence = Math.round((ba.confidence * a.length + bb.confidence * b.length) / recs.length / 1.18);
     const combo = {
-      rule:{type:"SEGMENT", segment:`第${cut}局前後切換`},
-      mapping:{},
-      acc, consistency,
-      confidence:Math.min(99, confidence),
-      parts:[ba,bb],
-      cut
+      rule:{type:"SEGMENT", segment:`疑似第${cut}局前後切換`},
+      confidence: Math.max(0, Math.min(99, confidence)),
+      acc:(ba.acc*a.length + bb.acc*b.length)/recs.length,
+      cvAcc:(ba.cvAcc*a.length + bb.cvAcc*b.length)/recs.length,
+      consistency:(ba.consistency*a.length + bb.consistency*b.length)/recs.length,
+      parts:[ba, bb]
     };
     if(!best || combo.confidence > best.confidence) best = combo;
   }
   return best;
 }
 
-function analyze(){
-  if(records.length < 2) return [];
-  const singleResults = candidateRules(records).map(rule=>trainAndScore(records, rule));
-  const seg = bestSegmented(records);
-  const all = singleResults.concat(seg ? [seg] : []);
+function analyze(recs = records()){
+  if(recs.length < 2) return [];
+  const all = candidateRules(recs).map(r => scoreRule(recs, r));
+  const seg = bestSegmented(recs);
+  if(seg) all.push(seg);
   return all.sort((a,b)=>b.confidence-a.confidence || b.acc-a.acc).slice(0,8);
 }
 
-
-function predictWithAnalysis(seq, analysis){
+function predict(seq, analysis){
   if(!analysis || analysis.rule.type === "SEGMENT") return null;
-  const token = extractToken(seq, analysis.rule);
-  const pred = analysis.mapping[token] || analysis.mapping["__NO_SIGNAL__"] || "空";
-  return {token, pred, rule: analysis.rule, confidence: analysis.confidence};
+  const token = extract(seq, analysis.rule);
+  const fullPred = analysis.mapping[token] || analysis.mapping["__NO_SIGNAL__"] || "空";
+  if(modeName === "number"){
+    const fbPred = analysis.fastballMapping[token] || analysis.fastballMapping["__NO_SIGNAL__"] || "非直球";
+    return {token, pred: fullPred, fastballPred: fbPred};
+  }
+  return {token, pred: fullPred};
 }
 
-function bestAnalysisForRecords(recs){
-  if(!recs || recs.length < 2) return null;
-  const saved = records;
-  records = recs;
-  const out = analyze()[0] || null;
-  records = saved;
-  return out;
-}
-
-function historicalPredictionForIndex(i){
-  // 模擬「輸入到這一筆之前」系統會怎麼猜這一筆。
-  // 前面資料不足或信心未達 35%，就不顯示預測。
-  const prior = records.slice(0, i);
-  const analysis = bestAnalysisForRecords(prior);
-  if(!analysis || analysis.confidence < 35) return "觀察中";
-  const p = predictWithAnalysis(records[i].seq, analysis);
+function histPred(i){
+  const prior = records().slice(0, i);
+  const a = analyze(prior)[0];
+  if(!a || a.confidence < 35) return "觀察中";
+  const p = predict(records()[i].seq, a);
   if(!p) return "觀察中";
-  const ok = p.pred === records[i].result ? " ✓" : " ⚠";
-  return `${p.pred}${ok}`;
+  if(modeName === "number"){
+    const fbOk = p.fastballPred === binaryResult(records()[i].result) ? "✓" : "⚠";
+    const fullOk = p.pred === records()[i].result ? "✓" : "⚠";
+    return `${p.fastballPred} ${fbOk} / ${p.pred} ${fullOk}`;
+  }
+  return `${p.pred}${p.pred === records()[i].result ? " ✓" : " ⚠"}`;
 }
 
 function updateCurrentPrediction(){
-  const box = $("currentPrediction");
-  if(!box) return;
-  const results = analyze();
-  const best = results[0];
+  const box = $("predictBox");
   if(!current.length){
-    box.innerHTML = `<strong>即時預測：</strong>請先點選一組手勢。`;
+    box.innerHTML = "<strong>即時預測：</strong>請先輸入一組暗號。";
     return;
   }
+  const best = analyze()[0];
   if(!best || best.confidence < 35){
-    box.innerHTML = `<strong>即時預測：</strong>目前破解信心未達 35%，暫不預測。`;
+    box.innerHTML = "<strong>即時預測：</strong>目前破解信心未達 35%，暫不預測。";
     return;
   }
-  if(best.rule.type === "SEGMENT"){
-    box.innerHTML = `<strong>即時預測：</strong>目前最佳模型是局數切換模型，請先新增成正式紀錄後再判讀。`;
+  const p = predict(current, best);
+  if(!p){
+    box.innerHTML = "<strong>即時預測：</strong>目前最佳模型是局數切換，請新增成正式紀錄後再判讀。";
     return;
   }
-  const p = predictWithAnalysis(current, best);
   const risk = best.confidence >= 90 ? "已達破解門檻" : "未達90%，高風險推測";
-  box.innerHTML = `
-    <strong>即時預測：</strong>${p.pred}<br>
-    <span class="small">${risk}｜信心 ${best.confidence}%｜規則：${ruleName(best.rule)}｜有效手勢：${p.token === "__NO_SIGNAL__" ? "無有效暗號" : p.token}</span>
-  `;
+  if(modeName === "number"){
+    box.innerHTML = `<strong>即時預測：</strong><br>
+      第一層：<strong>${p.fastballPred}</strong>｜直球信心 ${best.fastballConfidence ?? best.confidence}%<br>
+      第二層：<strong>${p.pred}</strong>｜完整球種信心 ${best.fullConfidence ?? best.confidence}%<br>
+      <span class="small">${risk}｜總信心 ${best.confidence}%｜規則：${ruleName(best.rule)}｜有效數字：${p.token}</span>`;
+  } else {
+    box.innerHTML = `<strong>即時預測：</strong>${p.pred}<br>
+      <span class="small">${risk}｜信心 ${best.confidence}%｜規則：${ruleName(best.rule)}｜有效手勢：${p.token === "__NO_SIGNAL__" ? "無有效暗號" : p.token}</span>`;
+  }
 }
 
+function report(best){
+  if(!best) return "尚無足夠資料。";
+  if(best.rule.type === "SEGMENT"){
+    return `<strong>${best.confidence>=90?"已破解":"未達90%，高風險推測"}：</strong>${best.rule.segment}<br>
+      前段：${ruleName(best.parts[0].rule)}<br>
+      後段：${ruleName(best.parts[1].rule)}`;
+  }
+
+  const rows = Object.entries(best.mapping)
+    .filter(([k]) => k !== "__NO_SIGNAL__")
+    .map(([k,v]) => `<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`).join("");
+
+  if(modeName === "number"){
+    const fbRows = Object.entries(best.fastballMapping || {})
+      .filter(([k]) => k !== "__NO_SIGNAL__")
+      .map(([k,v]) => `<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`).join("");
+    return `<strong>${best.confidence>=90?"已破解":"未達90%，高風險推測"}：</strong>${ruleName(best.rule)}<br>
+      <strong>第一層直球偵測：</strong>信心 ${best.fastballConfidence}%<br>
+      <table><thead><tr><th>有效數字</th><th>直球判斷</th></tr></thead><tbody>${fbRows || `<tr><td colspan="2">尚無穩定對應</td></tr>`}</tbody></table>
+      <br><strong>第二層完整球種：</strong>信心 ${best.fullConfidence}%<br>
+      <table><thead><tr><th>有效數字</th><th>推測球種</th></tr></thead><tbody>${rows || `<tr><td colspan="2">尚無穩定對應</td></tr>`}</tbody></table>`;
+  }
+
+  return `<strong>${best.confidence>=90?"已破解":"未達90%，高風險推測"}：</strong>${ruleName(best.rule)}<br>
+    無有效暗號時推測為：<strong>${best.mapping["__NO_SIGNAL__"] || "空"}</strong><br>
+    <table><thead><tr><th>有效手勢</th><th>推測戰術</th></tr></thead><tbody>${rows || `<tr><td colspan="2">尚無穩定對應</td></tr>`}</tbody></table>`;
+}
 
 function render(){
-  renderCurrent();
-  $("recordBody").innerHTML = records.length ? records.map((r,i)=>`
-    <tr>
-      <td>${i+1}</td>
-      <td>${r.inning}</td>
-      <td class="mono">${r.seq.join(" ")}</td>
-      <td><strong>${r.result}</strong></td>
-      <td>${historicalPredictionForIndex(i)}</td>
-    </tr>
-  `).join("") : `<tr><td colspan="5" class="small">尚無資料</td></tr>`;
+  renderSeq();
+  const recs = records();
 
-  $("nRecords").textContent = records.length;
+  $("thead").innerHTML = modeName === "gesture"
+    ? `<tr><th>#</th><th>局數</th><th>暗號序列</th><th>實際結果</th><th>當下預測</th></tr>`
+    : `<tr><th>#</th><th>局數</th><th>數字序列</th><th>實際球種</th><th>當下預測：直球 / 完整球種</th></tr>`;
+
+  $("tbody").innerHTML = recs.length
+    ? recs.map((r,i) => `<tr><td>${i+1}</td><td>${r.inning}</td><td class="mono">${r.seq.join(" ")}</td><td><strong>${r.result}</strong></td><td>${histPred(i)}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="small">尚無資料</td></tr>`;
+
+  $("nRec").textContent = recs.length;
+  $("numberFastballCard").classList.toggle("hidden", modeName !== "number");
+
   const results = analyze();
-  if(!results.length){
+  const best = results[0];
+
+  if(!best){
     $("score").textContent = "--";
-    $("bestAcc").textContent = "--";
+    $("fbScore").textContent = "--";
     $("bestRule").textContent = "--";
-    $("statusBox").className = "status none";
-    $("statusText").textContent = "資料不足。至少 5 筆後才比較值得看。";
-    $("liveReport").innerHTML = "尚無足夠資料。";
+    $("status").className = "status none";
+    $("statusText").textContent = "資料不足。";
+    $("report").innerHTML = "尚無足夠資料。";
     $("rankings").innerHTML = "";
     updateCurrentPrediction();
     return;
   }
 
-  const best = results[0];
   $("score").textContent = best.confidence + "%";
-  $("bestAcc").textContent = Math.round(best.acc*100) + "%";
-  $("bestRule").textContent = best.rule.type==="SEGMENT" ? best.rule.segment : ruleName(best.rule);
+  $("fbScore").textContent = modeName === "number" ? (best.fastballConfidence ?? "--") + "%" : "--";
+  $("bestRule").textContent = ruleName(best.rule);
 
-  const reached = best.confidence >= 90;
-  $("statusBox").className = "status " + (reached ? "high" : best.confidence>=65 ? "mid" : "none");
-  $("statusText").innerHTML = reached
-    ? "疑似已破解：信心已達 90% 以上，規律很可能能被對方穩定利用。"
-    : "高風險觀察中：尚未達 90%，但仍逐時顯示目前最可能規律，請避免過早相信單一結論。";
+  $("status").className = "status " + (best.confidence >= 90 ? "high" : best.confidence >= 35 ? "mid" : "none");
+  $("statusText").textContent = best.confidence >= 90
+    ? "疑似已破解：信心已達 90% 以上。"
+    : best.confidence >= 35
+      ? "高風險觀察中：已開始預測，但未達 90%。"
+      : "觀察中：未達 35%，暫不即時預測。";
 
-  $("liveReport").innerHTML = reportHTML(best, reached);
-  $("rankings").innerHTML = results.map((r,idx)=>`
-    <div class="finding">
-      <strong>#${idx+1} ${r.rule.type==="SEGMENT" ? r.rule.segment : ruleName(r.rule)}</strong><br>
-      信心 ${r.confidence}%｜訓練準確率 ${Math.round(r.acc*100)}%｜交叉驗證 ${Math.round((r.cvAcc ?? r.acc)*100)}%｜一致性 ${Math.round(r.consistency*100)}%
-      <div class="barbox"><div class="bar" style="width:${r.confidence}%"></div></div>
-    </div>
-  `).join("");
+  $("report").innerHTML = report(best);
+
+  $("rankings").innerHTML = results.map((r,i) => {
+    const extra = modeName === "number" ? `｜直球 ${r.fastballConfidence ?? "--"}%｜完整 ${r.fullConfidence ?? "--"}%` : "";
+    return `<div class="finding"><strong>#${i+1} ${ruleName(r.rule)}</strong><br>
+      總信心 ${r.confidence}%${extra}｜訓練準確率 ${Math.round((r.acc || 0)*100)}%｜交叉驗證 ${Math.round((r.cvAcc || 0)*100)}%
+      <div class="barbox"><div class="bar" style="width:${r.confidence}%"></div></div></div>`;
+  }).join("");
+
   updateCurrentPrediction();
 }
 
-function reportHTML(best, reached){
-  if(best.rule.type==="SEGMENT"){
-    return `
-      <strong>${reached ? "已破解" : "未達90%，高風險推測"}：</strong>${best.rule.segment}<br>
-      前段：${ruleName(best.parts[0].rule)}<br>
-      後段：${ruleName(best.parts[1].rule)}<br>
-      這代表系統懷疑對方可能在局中更換暗號邏輯。
-    `;
+function loadDemo(){
+  if(modeName === "gesture"){
+    data.gesture = [
+      {inning:1,seq:["肩膀","手臂","大腿","胸口","手臂","帽子"],result:"盜壘"},
+      {inning:1,seq:["帽子","臉頰","手臂"],result:"空"},
+      {inning:1,seq:["帽子","臉頰","胸口","肚子"],result:"打帶跑"},
+      {inning:1,seq:["胸口","手臂","帽子","肚子"],result:"盜壘"},
+      {inning:1,seq:["帽子","胸口","手臂","大腿","屁股"],result:"空"},
+      {inning:1,seq:["臉頰","拍手","肚子","胸口","肩膀"],result:"MASA"}
+    ];
+  } else {
+    data.number = [
+      {inning:1,seq:["3","1","4"],result:"直球"},
+      {inning:1,seq:["4","2","1"],result:"慢速變化球"},
+      {inning:1,seq:["1","3","2"],result:"快速變化球"},
+      {inning:1,seq:["2","1","3"],result:"直球"},
+      {inning:1,seq:["4","4","2"],result:"牛逼的那顆"},
+      {inning:1,seq:["1","2","4"],result:"慢速變化球"},
+      {inning:1,seq:["2","3","1"],result:"快速變化球"},
+      {inning:1,seq:["3","1","2"],result:"直球"}
+    ];
   }
-  const mapRows = Object.entries(best.mapping)
-    .filter(([k,v])=>k !== "__NO_SIGNAL__")
-    .map(([k,v])=>`<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`).join("");
-  const noSignal = best.mapping["__NO_SIGNAL__"] || "空";
-  return `
-    <strong>${reached ? "已破解" : "未達90%，高風險推測"}：</strong>${ruleName(best.rule)}<br>
-    無有效暗號時推測為：<strong>${noSignal}</strong><br><br>
-    <table>
-      <thead><tr><th>有效手勢</th><th>推測戰術</th></tr></thead>
-      <tbody>${mapRows || `<tr><td colspan="2">尚無穩定對應</td></tr>`}</tbody>
-    </table>
-  `;
+  save();
+  render();
 }
 
-initButtons();
+function downloadCSV(){
+  const rows = [["inning","sequence","result"], ...records().map(r => [r.inning, r.seq.join(" "), r.result])];
+  const csv = rows.map(row => row.map(x => `"${String(x).replaceAll('"','""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${modeName}_records.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+initBtns();
 render();
 </script>
 </body>
