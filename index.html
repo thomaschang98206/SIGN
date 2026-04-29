@@ -92,7 +92,7 @@
     <h2>左上：目前輸入內容總覽</h2>
     <div class="scroll">
       <table>
-        <thead><tr><th>#</th><th>局數</th><th>暗號序列</th><th>結果</th></tr></thead>
+        <thead><tr><th>#</th><th>局數</th><th>暗號序列</th><th>實際結果</th><th>當下預測</th></tr></thead>
         <tbody id="recordBody"></tbody>
       </table>
     </div>
@@ -106,6 +106,9 @@
   <section class="card">
     <h2>右上：點選輸入暗號手勢</h2>
     <div id="currentSeq" class="sequence"><span class="empty">尚未點選手勢</span></div>
+    <div id="currentPrediction" class="finding" style="margin-top:10px">
+      <strong>即時預測：</strong>目前資料尚不足，或破解信心未達 35%。
+    </div>
 
     <h3>手勢部位</h3>
     <div class="gesture-buttons" id="gestureButtons"></div>
@@ -163,8 +166,8 @@
       本版會把多種破解假說逐一測試，包含：頭尾相同、KEY 後第 1/2/3 個、空拍 0/1/2/3、wipe 清除前段、以及可能的局數分段。每個候選規則都會建立「有效手勢 → 戰術結果」對應表，再檢查它能不能預測每筆資料。
       <br><br>
       公式簡化為：<br>
-      <span class="mono">信心 = 準確率 × 樣本量係數 × 規則簡潔係數 × 一致性係數</span><br>
-      其中準確率是推測正確筆數 / 全部筆數；樣本量係數會避免 2、3 筆資料就衝到 100%；規則簡潔係數會懲罰太複雜的規則；一致性係數會看同一有效手勢是否穩定對應同一戰術。
+      <span class="mono">信心 = (訓練準確率 + 留一交叉驗證準確率) × 樣本量係數 × 一致性係數 ÷ (規則複雜度 × 過度擬合懲罰 × wipe合理性懲罰)</span><br>
+      其中訓練準確率是用全部資料建立對應表後的命中率；留一交叉驗證會每次拿掉一筆再預測該筆，避免第 N 個手勢這類規則硬湊；樣本量係數避免少量資料衝高；一致性係數檢查同一有效手勢是否穩定；過度擬合懲罰會扣掉大量「只出現一次的有效手勢」；wipe合理性懲罰會檢查 wipe 是否真的清除並解釋空暗號。
     </div>
   </section>
 </main>
@@ -185,6 +188,7 @@ function undoGesture(){ current.pop(); renderCurrent(); }
 function clearSeq(){ current = []; renderCurrent(); }
 function renderCurrent(){
   $("currentSeq").innerHTML = current.length ? current.map(g=>`<span class="chip">${g}</span>`).join("") : `<span class="empty">尚未點選手勢</span>`;
+  updateCurrentPrediction();
 }
 function addRecord(){
   if(!current.length){ alert("請先點選暗號手勢。"); return; }
@@ -264,14 +268,20 @@ function trainAndScore(subRecords, rule){
     if(!groups.has(token)) groups.set(token, []);
     groups.get(token).push(r.result);
   });
+
   const mapping = {};
   let stableSum = 0, groupN = 0;
+  let singletonNonEmpty = 0;
+  let nonSignalSupport = groups.get("__NO_SIGNAL__") ? groups.get("__NO_SIGNAL__").length : 0;
+
   for(const [token, results] of groups){
     const [res,n] = mode(results);
     mapping[token] = res;
     stableSum += n / results.length;
     groupN++;
+    if(token !== "__NO_SIGNAL__" && results.length === 1) singletonNonEmpty++;
   }
+
   let correct = 0;
   const rows = subRecords.map(r=>{
     const token = extractToken(r.seq, rule);
@@ -279,12 +289,68 @@ function trainAndScore(subRecords, rule){
     if(pred === r.result) correct++;
     return {actual:r.result, pred, token, ok:pred===r.result};
   });
+
   const acc = subRecords.length ? correct / subRecords.length : 0;
   const consistency = groupN ? stableSum / groupN : 0;
-  const complexity = 1 + (rule.wipe!=="NONE" ? .18 : 0) + (rule.offset ? .10 : 0) + (rule.type==="KEY_AFTER" ? .12 : 0) + (rule.segment ? .20 : 0);
+
+  // Leave-one-out cross validation:
+  // 用「其他資料」建立對應表，再預測被拿掉的那一筆。
+  // 這可以防止第 N 個手勢、倒數第 N 個手勢用大量單筆 token 硬湊到 100%。
+  let cvCorrect = 0;
+  const globalMajor = mode(subRecords.map(r=>r.result))[0] || "空";
+  subRecords.forEach((test, i)=>{
+    const localGroups = new Map();
+    subRecords.forEach((r, j)=>{
+      if(i === j) return;
+      const token = extractToken(r.seq, rule);
+      if(!localGroups.has(token)) localGroups.set(token, []);
+      localGroups.get(token).push(r.result);
+    });
+    const token = extractToken(test.seq, rule);
+    let pred = globalMajor;
+    if(localGroups.has(token)) pred = mode(localGroups.get(token))[0];
+    if(pred === test.result) cvCorrect++;
+  });
+  const cvAcc = subRecords.length ? cvCorrect / subRecords.length : 0;
+
+  // Fragmentation penalty:
+  // 真正好破解的規則通常是「少數有效 token 穩定對應」。
+  // 如果一個規則製造很多只有一筆資料的有效 token，視為過度擬合。
+  const nonSignalTokens = [...groups.keys()].filter(k=>k !== "__NO_SIGNAL__").length;
+  const fragmentationPenalty = 1 + singletonNonEmpty * 0.16 + Math.max(0, nonSignalTokens - 4) * 0.08;
+
+  // Wipe plausibility:
+  // wipe 必須真的有清除效果，且最好能解釋被清除後為空的資料。
+  let wipePenalty = 1;
+  if(rule.wipe && rule.wipe !== "NONE"){
+    const wipeCount = subRecords.filter(r=>r.seq.includes(rule.wipe)).length;
+    const wipesToEmpty = subRecords.filter(r=>r.seq.includes(rule.wipe) && afterWipe(r.seq, rule.wipe).length === 0 && r.result === "空").length;
+    const changesSeq = subRecords.filter(r=>r.seq.includes(rule.wipe) && afterWipe(r.seq, rule.wipe).length < r.seq.length).length;
+    if(wipeCount < 2) wipePenalty += 0.35;
+    if(changesSeq === 0) wipePenalty += 0.35;
+    if(wipesToEmpty === 0) wipePenalty += 0.12;
+  }
+
+  // Rule complexity:
+  // KEY 後 N 個是棒球暗號中較合理的優先假說；第 N 個與倒數第 N 個保留，但重罰。
+  let complexity = 1;
+  if(rule.offset) complexity += 0.10;
+  if(rule.wipe !== "NONE") complexity += 0.12;
+  if(rule.type === "KEY_AFTER") complexity += 0.08;
+  if(rule.type === "HEAD_TAIL") complexity += 0.06;
+  if(rule.type === "NTH" || rule.type === "LAST_N") complexity += 0.55;
+  if(rule.segment) complexity += 0.25;
+
   const sampleFactor = Math.min(1, Math.sqrt(subRecords.length / 12));
-  const confidence = Math.round(100 * acc * consistency * sampleFactor / complexity);
-  return {rule, mapping, rows, acc, consistency, confidence: Math.min(99, confidence)};
+  const base = (acc * 0.45 + cvAcc * 0.55);
+  const confidence = Math.round(100 * base * consistency * sampleFactor / (complexity * fragmentationPenalty * wipePenalty));
+
+  return {
+    rule, mapping, rows,
+    acc, cvAcc, consistency,
+    confidence: Math.min(99, Math.max(0, confidence)),
+    debug: {singletonNonEmpty, nonSignalTokens, fragmentationPenalty, wipePenalty, nonSignalSupport}
+  };
 }
 
 function ruleName(r){
@@ -356,11 +422,72 @@ function analyze(){
   return all.sort((a,b)=>b.confidence-a.confidence || b.acc-a.acc).slice(0,8);
 }
 
+
+function predictWithAnalysis(seq, analysis){
+  if(!analysis || analysis.rule.type === "SEGMENT") return null;
+  const token = extractToken(seq, analysis.rule);
+  const pred = analysis.mapping[token] || analysis.mapping["__NO_SIGNAL__"] || "空";
+  return {token, pred, rule: analysis.rule, confidence: analysis.confidence};
+}
+
+function bestAnalysisForRecords(recs){
+  if(!recs || recs.length < 2) return null;
+  const saved = records;
+  records = recs;
+  const out = analyze()[0] || null;
+  records = saved;
+  return out;
+}
+
+function historicalPredictionForIndex(i){
+  // 模擬「輸入到這一筆之前」系統會怎麼猜這一筆。
+  // 前面資料不足或信心未達 35%，就不顯示預測。
+  const prior = records.slice(0, i);
+  const analysis = bestAnalysisForRecords(prior);
+  if(!analysis || analysis.confidence < 35) return "觀察中";
+  const p = predictWithAnalysis(records[i].seq, analysis);
+  if(!p) return "觀察中";
+  const ok = p.pred === records[i].result ? " ✓" : " ⚠";
+  return `${p.pred}${ok}`;
+}
+
+function updateCurrentPrediction(){
+  const box = $("currentPrediction");
+  if(!box) return;
+  const results = analyze();
+  const best = results[0];
+  if(!current.length){
+    box.innerHTML = `<strong>即時預測：</strong>請先點選一組手勢。`;
+    return;
+  }
+  if(!best || best.confidence < 35){
+    box.innerHTML = `<strong>即時預測：</strong>目前破解信心未達 35%，暫不預測。`;
+    return;
+  }
+  if(best.rule.type === "SEGMENT"){
+    box.innerHTML = `<strong>即時預測：</strong>目前最佳模型是局數切換模型，請先新增成正式紀錄後再判讀。`;
+    return;
+  }
+  const p = predictWithAnalysis(current, best);
+  const risk = best.confidence >= 90 ? "已達破解門檻" : "未達90%，高風險推測";
+  box.innerHTML = `
+    <strong>即時預測：</strong>${p.pred}<br>
+    <span class="small">${risk}｜信心 ${best.confidence}%｜規則：${ruleName(best.rule)}｜有效手勢：${p.token === "__NO_SIGNAL__" ? "無有效暗號" : p.token}</span>
+  `;
+}
+
+
 function render(){
   renderCurrent();
   $("recordBody").innerHTML = records.length ? records.map((r,i)=>`
-    <tr><td>${i+1}</td><td>${r.inning}</td><td class="mono">${r.seq.join(" ")}</td><td><strong>${r.result}</strong></td></tr>
-  `).join("") : `<tr><td colspan="4" class="small">尚無資料</td></tr>`;
+    <tr>
+      <td>${i+1}</td>
+      <td>${r.inning}</td>
+      <td class="mono">${r.seq.join(" ")}</td>
+      <td><strong>${r.result}</strong></td>
+      <td>${historicalPredictionForIndex(i)}</td>
+    </tr>
+  `).join("") : `<tr><td colspan="5" class="small">尚無資料</td></tr>`;
 
   $("nRecords").textContent = records.length;
   const results = analyze();
@@ -372,6 +499,7 @@ function render(){
     $("statusText").textContent = "資料不足。至少 5 筆後才比較值得看。";
     $("liveReport").innerHTML = "尚無足夠資料。";
     $("rankings").innerHTML = "";
+    updateCurrentPrediction();
     return;
   }
 
@@ -390,10 +518,11 @@ function render(){
   $("rankings").innerHTML = results.map((r,idx)=>`
     <div class="finding">
       <strong>#${idx+1} ${r.rule.type==="SEGMENT" ? r.rule.segment : ruleName(r.rule)}</strong><br>
-      信心 ${r.confidence}%｜準確率 ${Math.round(r.acc*100)}%｜一致性 ${Math.round(r.consistency*100)}%
+      信心 ${r.confidence}%｜訓練準確率 ${Math.round(r.acc*100)}%｜交叉驗證 ${Math.round((r.cvAcc ?? r.acc)*100)}%｜一致性 ${Math.round(r.consistency*100)}%
       <div class="barbox"><div class="bar" style="width:${r.confidence}%"></div></div>
     </div>
   `).join("");
+  updateCurrentPrediction();
 }
 
 function reportHTML(best, reached){
